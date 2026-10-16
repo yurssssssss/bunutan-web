@@ -136,6 +136,21 @@ class RouletteTest extends TestCase
         $this->assertSame(0, Draw::count());
     }
 
+    public function test_a_whole_party_on_one_wifi_can_spin_without_being_blocked(): void
+    {
+        $names = array_map(fn ($i) => 'Bisita '.$i, range(1, 40));
+        foreach ($names as $name) {
+            Participant::create(['name' => $name, 'group' => 'matanda']);
+        }
+
+        // every request comes from the same address, like phones on the venue's Wi-Fi
+        foreach ($names as $name) {
+            $this->postJson('/check', ['name' => $name, 'group' => 'matanda'])->assertOk();
+            $this->postJson('/spin', ['name' => $name, 'group' => 'matanda'])->assertOk();
+        }
+        $this->assertSame(40, Draw::count());
+    }
+
     public function test_each_person_spins_only_once(): void
     {
         $this->seedNames();

@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Route;
 
 // Players
 Route::get('/', [RouletteController::class, 'index'])->name('roulette');
-Route::middleware('throttle:30,1')->group(function () {
+// generous: at a party everyone shares one Wi-Fi address (and on Wasmer possibly the proxy's),
+// and the database already enforces "spin once" and "each name once"
+Route::middleware('throttle:600,1')->group(function () {
     Route::post('/check', [RouletteController::class, 'check'])->name('roulette.check');
     Route::post('/spin', [RouletteController::class, 'spin'])->name('roulette.spin');
 });
