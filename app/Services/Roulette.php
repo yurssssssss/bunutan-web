@@ -120,26 +120,63 @@ class Roulette
     }
 
     /**
-     * Pick a random name, except when only one other person in the group still
-     * has to spin and their name is on this wheel: then pick them. Otherwise
-     * that last person could be left with only their own name.
+     * Pick a random name, but never one that would leave a later spinner with
+     * only their own name.
      *
-     * On a 2nd chance, the name drawn the first time is skipped whenever
-     * another name is possible.
+     * If the organizer set a name for this person, they get it. Other people's
+     * draws avoid names set for someone who hasn't spun yet, and avoid picks
+     * that would later force such a setting to be broken, whenever another
+     * name is possible. On a 2nd chance, the name drawn the first time is
+     * skipped whenever another name is possible.
      */
     public function choose(Participant $me, Collection $available, Collection $groupParticipants): Participant
     {
         $spunIds = Draw::whereNotNull('spinner_participant_id')->pluck('spinner_participant_id')->all();
-        $stillToSpin = $groupParticipants->reject(fn ($p) => $p->id === $me->id || in_array($p->id, $spunIds));
-        $last = $stillToSpin->count() === 1 ? $stillToSpin->first() : null;
+        $pickedIds = Draw::whereNotNull('picked_participant_id')->pluck('picked_participant_id')->all();
+        $stillToSpin = $groupParticipants->reject(fn ($p) => $p->id === $me->id || in_array($p->id, $spunIds))->values();
+        $unpicked = $groupParticipants->reject(fn ($p) => in_array($p->id, $pickedIds))->values();
+        $namesLeftIf = fn (Participant $pick) => $unpicked->reject(fn ($p) => $p->id === $pick->id);
 
-        if ($last && $available->contains('id', $last->id)) {
-            return $last;
+        $preset = $available->firstWhere('id', $me->preset_pick_id);
+        if ($preset && $this->canFinish($stillToSpin, $namesLeftIf($preset), false)) {
+            return $preset;
         }
 
-        $fresh = $available->reject(fn ($p) => $p->id === $me->previous_pick_id);
+        $reserved = $stillToSpin->pluck('preset_pick_id')->filter()->intersect($unpicked->pluck('id'))->all();
+        $safe = $available->filter(fn ($p) => $this->canFinish($stillToSpin, $namesLeftIf($p), false));
+        $best = $safe->filter(fn ($p) => ! in_array($p->id, $reserved) && $this->canFinish($stillToSpin, $namesLeftIf($p), true));
 
-        return ($fresh->isNotEmpty() ? $fresh : $available)->random();
+        $pool = $best->isNotEmpty() ? $best : ($safe->isNotEmpty() ? $safe : $available);
+        $fresh = $pool->reject(fn ($p) => $p->id === $me->previous_pick_id);
+
+        return ($fresh->isNotEmpty() ? $fresh : $pool)->random();
+    }
+
+    /**
+     * Whether everyone still to spin can draw someone other than themselves
+     * from the names left (and, with $keepSettings, each get the name the
+     * organizer set for them). Anyone else can always be matched up unless a
+     * single person is left with only their own name.
+     */
+    private function canFinish(Collection $spinners, Collection $namesLeft, bool $keepSettings): bool
+    {
+        $nameIds = $namesLeft->pluck('id')->all();
+
+        if ($keepSettings) {
+            $given = [];
+            $spinners = $spinners->reject(function ($s) use ($nameIds, &$given) {
+                $target = $s->preset_pick_id;
+                if (! $target || ! in_array($target, $nameIds) || in_array($target, $given)) {
+                    return false;
+                }
+                $given[] = $target;
+
+                return true;
+            });
+            $nameIds = array_values(array_diff($nameIds, $given));
+        }
+
+        return ! ($spinners->count() === 1 && count($nameIds) === 1 && (int) $nameIds[0] === (int) $spinners->first()->id);
     }
 
     /**

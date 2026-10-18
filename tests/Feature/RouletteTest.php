@@ -193,7 +193,7 @@ class RouletteTest extends TestCase
 
         $this->withSession(['roulette_organizer' => true])
             ->patch('/admin/participants/'.$maria->id, ['name' => '  Maria   Clara '])
-            ->assertSessionHas('status', 'Napalitan ang "Maria" ng "Maria Clara".');
+            ->assertSessionHas('status', 'Na-save ang "Maria Clara" (dating "Maria").');
 
         $this->assertSame('Maria Clara', $maria->fresh()->name);
         // her saved result shows the new spelling too
@@ -267,6 +267,37 @@ class RouletteTest extends TestCase
         $this->flushSession();
         $this->post('/admin/participants/'.$maria->id.'/second-chance')->assertRedirect('/admin/login');
         $this->assertSame(1, Draw::count());
+    }
+
+    public function test_organizer_can_set_who_someone_draws_and_others_cannot_take_that_name(): void
+    {
+        $this->seedNames();
+        [$juan, $maria, $pedro] = Participant::where('group', 'matanda')->orderBy('id')->get()->all();
+
+        $this->withSession(['roulette_organizer' => true])
+            ->patch('/admin/participants/'.$juan->id, ['name' => $juan->name, 'preset_pick_id' => $pedro->id])
+            ->assertSessionHasNoErrors();
+
+        // Maria spins first: Pedro is kept for Juan, so she gets Juan
+        $this->postJson('/spin', ['name' => 'Maria', 'group' => 'matanda'])->assertOk()->assertJson(['name' => 'Juan Dela Cruz']);
+        // Juan gets the name set for him; the response doesn't reveal it was set
+        $this->postJson('/spin', ['name' => 'Juan Dela Cruz', 'group' => 'matanda'])
+            ->assertOk()->assertJson(['name' => 'Pedro'])->assertJsonMissingPath('preset_pick_id');
+        $this->postJson('/spin', ['name' => 'Pedro', 'group' => 'matanda'])->assertOk()->assertJson(['name' => 'Maria']);
+    }
+
+    public function test_set_name_must_be_someone_else_in_the_same_group(): void
+    {
+        $this->seedNames();
+        $juan = Participant::where('name', 'Juan Dela Cruz')->first();
+        $bea = Participant::where('name', 'Bea')->first();
+
+        foreach ([$juan->id, $bea->id] as $target) {
+            $this->withSession(['roulette_organizer' => true])
+                ->patch('/admin/participants/'.$juan->id, ['name' => $juan->name, 'preset_pick_id' => $target])
+                ->assertSessionHasErrors(['preset_pick_id' => 'Pumili ng ibang tao mula sa parehong grupo.']);
+        }
+        $this->assertNull($juan->fresh()->preset_pick_id);
     }
 
     public function test_start_over_keeps_names(): void

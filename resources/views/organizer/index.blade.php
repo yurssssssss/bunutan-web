@@ -57,6 +57,7 @@
                                 in_array($p->id, $spunIds) ? 'nakapag-ikot' : null,
                                 in_array($p->id, $pickedIds) ? 'nabunot na' : null,
                                 $p->previous_pick_id ? 'may 2nd chance' : null,
+                                $p->preset_pick_id ? 'nakatakda: '.($group['participants']->firstWhere('id', $p->preset_pick_id)?->name ?? '—') : null,
                             ])->filter()->implode(' · ') }}
                         </span>
                         <span class="row-actions">
@@ -79,6 +80,16 @@
                         <form class="edit-form" method="POST" action="{{ route('organizer.participants.update', $p) }}" autocomplete="off" hidden>
                             @csrf @method('PATCH')
                             <input type="text" name="name" value="{{ $p->name }}" maxlength="60" aria-label="Bagong spelling ng {{ $p->name }}" required>
+                            <label class="preset-pick">
+                                <span>Mabubunot niya</span>
+                                <select name="preset_pick_id">
+                                    <option value="">Random (walang nakatakda)</option>
+                                    @foreach ($group['participants'] as $other)
+                                        @continue($other->id === $p->id)
+                                        <option value="{{ $other->id }}" @selected($p->preset_pick_id === $other->id)>{{ $other->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
                             <button class="small-btn" type="submit">I-save</button>
                             <button class="small-btn ghost edit-cancel" type="button">Kanselahin</button>
                         </form>

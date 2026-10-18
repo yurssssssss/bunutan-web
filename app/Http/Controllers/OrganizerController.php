@@ -100,12 +100,22 @@ class OrganizerController extends Controller
         return back()->with('status', $msg);
     }
 
-    /** Fix the spelling of a name. Saved results show the new spelling too. */
+    /**
+     * Fix the spelling of a name (saved results show the new spelling too), and
+     * optionally set which name this person will draw.
+     */
     public function update(Request $request, Participant $participant): RedirectResponse
     {
-        $request->validate(['name' => ['required', 'string', 'max:60']], [
+        $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'preset_pick_id' => [
+                'nullable', 'integer', Rule::notIn([$participant->id]),
+                Rule::exists('participants', 'id')->where('group', $participant->group),
+            ],
+        ], [
             'name.required' => 'Hindi puwedeng walang pangalan.',
             'name.max' => 'Masyadong mahaba ang pangalan.',
+            'preset_pick_id.*' => 'Pumili ng ibang tao mula sa parehong grupo.',
         ]);
         $name = $this->roulette->clean($request->input('name'));
         $old = $participant->name;
@@ -116,11 +126,11 @@ class OrganizerController extends Controller
             return back()->withErrors(['name' => $name === '' ? 'Hindi puwedeng walang pangalan.' : 'Nasa listahan na ang "'.$name.'".']);
         }
 
-        $participant->update(['name' => $name]);
+        $participant->update(['name' => $name, 'preset_pick_id' => $request->input('preset_pick_id') ?: null]);
         Draw::where('picked_participant_id', $participant->id)->update(['picked_name' => $name]);
         Draw::where('spinner_participant_id', $participant->id)->update(['spinner_name' => $name]);
 
-        return back()->with('status', 'Napalitan ang "'.$old.'" ng "'.$name.'".');
+        return back()->with('status', 'Na-save ang "'.$name.'"'.($old !== $name ? ' (dating "'.$old.'")' : '').'.');
     }
 
     /** Move a name to the other group. */
