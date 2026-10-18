@@ -8,5 +8,5 @@ class Participant extends Model
 {
     public const GROUPS = ['matanda' => 'Matanda', 'bata' => 'Bata'];
 
-    protected $fillable = ['name', 'group'];
+    protected $fillable = ['name', 'group', 'previous_pick_id'];
 }

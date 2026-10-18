@@ -138,10 +138,23 @@ class OrganizerController extends Controller
         return back()->with('status', 'Inalis si '.$participant->name.'.');
     }
 
+    /** Give someone (the organizer included) a 2nd chance: they can spin again. */
+    public function secondChance(Participant $participant): RedirectResponse
+    {
+        try {
+            $result = $this->roulette->grantSecondChance($participant);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['second_chance' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Puwede nang umikot ulit si '.$result['spinner'].'. Ibinalik sa gulong si "'.$result['released'].'"; iba ang mabubunot niya kung may iba pang natitira.');
+    }
+
     /** Erase every spin and result. The names stay. */
     public function reset(): RedirectResponse
     {
         Draw::query()->delete();
+        Participant::query()->update(['previous_pick_id' => null]);
 
         return back()->with('status', 'Nagsimula ulit. Puwede nang mag-ikot ulit ang lahat.');
     }

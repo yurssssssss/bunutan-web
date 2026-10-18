@@ -221,13 +221,64 @@ class RouletteTest extends TestCase
         $this->assertSame('Pedro', $pedro->fresh()->name);
     }
 
+    public function test_second_chance_lets_someone_spin_again_and_draw_someone_else(): void
+    {
+        $this->seedNames();
+        $pedro = Participant::where('name', 'Pedro')->first();
+        $first = $this->postJson('/spin', ['name' => 'Pedro', 'group' => 'matanda'])->assertOk()->json('name');
+
+        $this->withSession(['roulette_organizer' => true])
+            ->post('/admin/participants/'.$pedro->id.'/second-chance')
+            ->assertSessionHas('status');
+
+        $this->assertSame(0, Draw::count());
+        $second = $this->postJson('/spin', ['name' => 'Pedro', 'group' => 'matanda'])->assertOk()->json('name');
+        $this->assertNotSame($first, $second);
+        $this->assertNotSame('Pedro', $second);
+
+        // everyone else can still spin, and every name is drawn exactly once
+        foreach (['Juan Dela Cruz', 'Maria'] as $name) {
+            $this->postJson('/spin', ['name' => $name, 'group' => 'matanda'])->assertOk();
+        }
+        $this->assertSame(3, Draw::distinct()->count('picked_participant_id'));
+    }
+
+    public function test_second_chance_can_repeat_the_name_when_it_is_the_only_one_left(): void
+    {
+        $this->seedNames();
+        $bea = Participant::where('name', 'Bea')->first();
+        $this->postJson('/spin', ['name' => 'Bea', 'group' => 'bata'])->assertJson(['name' => 'Carlo']);
+
+        $this->withSession(['roulette_organizer' => true])->post('/admin/participants/'.$bea->id.'/second-chance');
+
+        $this->postJson('/spin', ['name' => 'Bea', 'group' => 'bata'])->assertOk()->assertJson(['name' => 'Carlo']);
+    }
+
+    public function test_second_chance_needs_a_spin_and_the_organizer_password(): void
+    {
+        $this->seedNames();
+        $maria = Participant::where('name', 'Maria')->first();
+
+        $this->withSession(['roulette_organizer' => true])
+            ->post('/admin/participants/'.$maria->id.'/second-chance')
+            ->assertSessionHasErrors(['second_chance' => 'Maria ay hindi pa nakakapag-ikot.']);
+
+        $this->postJson('/spin', ['name' => 'Maria', 'group' => 'matanda'])->assertOk();
+        $this->flushSession();
+        $this->post('/admin/participants/'.$maria->id.'/second-chance')->assertRedirect('/admin/login');
+        $this->assertSame(1, Draw::count());
+    }
+
     public function test_start_over_keeps_names(): void
     {
         $this->seedNames();
         $this->postJson('/spin', ['name' => 'Maria', 'group' => 'matanda'])->assertOk();
 
+        Participant::where('name', 'Maria')->update(['previous_pick_id' => Participant::where('name', 'Pedro')->value('id')]);
+
         $this->withSession(['roulette_organizer' => true])->post('/admin/reset')->assertRedirect();
         $this->assertSame(0, Draw::count());
         $this->assertSame(5, Participant::count());
+        $this->assertSame(0, Participant::whereNotNull('previous_pick_id')->count());
     }
 }

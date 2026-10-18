@@ -123,6 +123,9 @@ class Roulette
      * Pick a random name, except when only one other person in the group still
      * has to spin and their name is on this wheel: then pick them. Otherwise
      * that last person could be left with only their own name.
+     *
+     * On a 2nd chance, the name drawn the first time is skipped whenever
+     * another name is possible.
      */
     public function choose(Participant $me, Collection $available, Collection $groupParticipants): Participant
     {
@@ -134,7 +137,33 @@ class Roulette
             return $last;
         }
 
-        return $available->random();
+        $fresh = $available->reject(fn ($p) => $p->id === $me->previous_pick_id);
+
+        return ($fresh->isNotEmpty() ? $fresh : $available)->random();
+    }
+
+    /**
+     * Let someone spin again: erase their result, put the name they drew back
+     * on the wheel, and remember it so the re-spin lands on someone else.
+     *
+     * @return array{spinner:string, released:string}
+     *
+     * @throws RuntimeException when the person hasn't spun yet
+     */
+    public function grantSecondChance(Participant $participant): array
+    {
+        return DB::transaction(function () use ($participant) {
+            Participant::orderBy('id')->lockForUpdate()->get();
+            $draw = Draw::where('spinner_key', $this->spinnerKey($participant))->first();
+            if (! $draw) {
+                throw new RuntimeException($participant->name.' ay hindi pa nakakapag-ikot.');
+            }
+
+            $participant->update(['previous_pick_id' => $draw->picked_participant_id]);
+            $draw->delete();
+
+            return ['spinner' => $participant->name, 'released' => $draw->picked_name];
+        });
     }
 
     public function hasSpun(string $key): bool

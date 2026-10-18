@@ -23,6 +23,7 @@ Route::middleware(EnsureOrganizer::class)->prefix('admin')->name('organizer.')->
     Route::post('/participants', [OrganizerController::class, 'store'])->name('participants.store');
     Route::patch('/participants/{participant}', [OrganizerController::class, 'update'])->name('participants.update');
     Route::patch('/participants/{participant}/group', [OrganizerController::class, 'switchGroup'])->name('participants.group');
+    Route::post('/participants/{participant}/second-chance', [OrganizerController::class, 'secondChance'])->name('participants.second-chance');
     Route::delete('/participants/{participant}', [OrganizerController::class, 'destroy'])->name('participants.destroy');
     Route::post('/reset', [OrganizerController::class, 'reset'])->name('reset');
     Route::post('/logout', [OrganizerController::class, 'logout'])->name('logout');

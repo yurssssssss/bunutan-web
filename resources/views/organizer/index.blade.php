@@ -56,9 +56,16 @@
                             {{ collect([
                                 in_array($p->id, $spunIds) ? 'nakapag-ikot' : null,
                                 in_array($p->id, $pickedIds) ? 'nabunot na' : null,
+                                $p->previous_pick_id ? 'may 2nd chance' : null,
                             ])->filter()->implode(' · ') }}
                         </span>
                         <span class="row-actions">
+                            @if (in_array($p->id, $spunIds))
+                                <form method="POST" action="{{ route('organizer.participants.second-chance', $p) }}" class="second-chance-form" data-name="{{ $p->name }}">
+                                    @csrf
+                                    <button class="remove second-chance" type="submit" aria-label="Bigyan ng 2nd chance si {{ $p->name }}">2nd chance</button>
+                                </form>
+                            @endif
                             <button class="remove edit-toggle" type="button" aria-label="Baguhin si {{ $p->name }}">Baguhin</button>
                             <form method="POST" action="{{ route('organizer.participants.group', $p) }}">
                                 @csrf @method('PATCH')
@@ -165,6 +172,11 @@
     info.hidden = !q;
     info.textContent = shown + " sa " + total + " na pangalan ang tugma.";
   });
+
+  // 2nd chance erases a result, so ask first
+  document.querySelectorAll(".second-chance-form").forEach(form => form.addEventListener("submit", e => {
+    if (!confirm("Bigyan ng 2nd chance si " + form.dataset.name + "?\n\nMabubura ang resulta niya, ibabalik sa gulong ang nabunot niya, at puwede siyang umikot ulit.")) e.preventDefault();
+  }));
 
   // Baguhin: open the spelling form under the name; Kanselahin closes it
   document.querySelectorAll(".plist li[data-name]").forEach(li => {

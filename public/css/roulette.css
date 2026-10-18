@@ -185,6 +185,7 @@ ul.plist form { margin: 0; }
 .tag { font-size: .8rem; color: var(--muted); white-space: nowrap; }
 .remove { background: none; border: 0; color: var(--muted); font-size: .9rem; padding: 4px 6px; border-radius: 6px; }
 .remove:hover { color: var(--fg); background: var(--line); }
+.remove.second-chance { color: var(--accent); font-weight: 700; }
 .results { overflow-x: auto; }
 .results table { width: 100%; border-collapse: collapse; font-size: 1rem; }
 .results th, .results td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
