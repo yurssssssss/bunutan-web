@@ -243,19 +243,19 @@ class RouletteTest extends TestCase
         $this->assertSame(3, Draw::distinct()->count('picked_participant_id'));
     }
 
-    public function test_organizer_sees_names_not_yet_drawn_per_group(): void
+    public function test_organizer_sees_who_has_not_spun_yet_per_group(): void
     {
         $this->seedNames();
         $this->postJson('/spin', ['name' => 'Bea', 'group' => 'bata'])->assertJson(['name' => 'Carlo']);
+        $this->postJson('/spin', ['name' => 'Maria', 'group' => 'matanda'])->assertOk();
 
         $groups = $this->withSession(['roulette_organizer' => true])
             ->get('/admin')->assertOk()
-            ->assertSee('Hindi pa nabubunot (4)')
-            ->assertSee('Bata (1)')
+            ->assertSee('Hindi pa bumubunot (3)')
             ->viewData('groups')->keyBy('key');
 
-        $this->assertSame(['Juan Dela Cruz', 'Maria', 'Pedro'], $groups['matanda']['unpicked']->pluck('name')->all());
-        $this->assertSame(['Bea'], $groups['bata']['unpicked']->pluck('name')->all());
+        $this->assertSame(['Juan Dela Cruz', 'Pedro'], $groups['matanda']['notSpun']->pluck('name')->all());
+        $this->assertSame(['Carlo'], $groups['bata']['notSpun']->pluck('name')->all());
     }
 
     public function test_second_chance_can_repeat_the_name_when_it_is_the_only_one_left(): void
