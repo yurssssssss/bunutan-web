@@ -188,6 +188,11 @@ ul.plist form { margin: 0; }
 .remove { background: none; border: 0; color: var(--muted); font-size: .9rem; padding: 4px 6px; border-radius: 6px; }
 .remove:hover { color: var(--fg); background: var(--line); }
 .remove.second-chance { color: var(--accent); font-weight: 700; }
+.unpicked { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.unpicked-group h4 { margin: 0 0 6px; font-size: 1rem; }
+.unpicked-group ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.unpicked-group li { display: flex; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.unpicked-group .pnum { min-width: 2rem; }
 .results { overflow-x: auto; }
 .results table { width: 100%; border-collapse: collapse; font-size: 1rem; }
 .results th, .results td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }

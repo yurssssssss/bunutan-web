@@ -104,6 +104,27 @@
         </section>
     @endforeach
 
+    {{-- Hindi pa nabubunot: mga pangalang nasa gulong pa, bawat grupo --}}
+    <section class="stack">
+        <h3>Hindi pa nabubunot ({{ $groups->sum(fn ($g) => $g['unpicked']->count()) }})</h3>
+        <div class="unpicked">
+            @foreach ($groups as $group)
+                <div class="unpicked-group">
+                    <h4>{{ $group['label'] }} ({{ $group['unpicked']->count() }})</h4>
+                    @if ($group['unpicked']->isEmpty())
+                        <p class="muted">{{ $group['participants']->isEmpty() ? 'Wala pang pangalan dito.' : 'Nabunot na ang lahat.' }}</p>
+                    @else
+                        <ul>
+                            @foreach ($group['unpicked'] as $p)
+                                <li><span class="pnum">{{ $p->number }}</span> {{ $p->name }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     {{-- Resulta --}}
     <section class="stack">
         <h3>Resulta ({{ $draws->count() }})</h3>
