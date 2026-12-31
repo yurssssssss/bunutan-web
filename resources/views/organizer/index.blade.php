@@ -49,17 +49,20 @@
             <h3>{{ $group['label'] }} ({{ $group['participants']->count() }})</h3>
             <ul class="plist">
                 @forelse ($group['participants'] as $p)
+                    @php
+                        $tags = collect([
+                            in_array($p->id, $spunIds) ? 'nakapag-ikot' : null,
+                            in_array($p->id, $pickedIds) ? 'nabunot na' : null,
+                            $p->previous_pick_id ? 'may 2nd chance' : null,
+                            $p->preset_pick_id ? 'nakatakda: '.($group['participants']->firstWhere('id', $p->preset_pick_id)?->name ?? '—') : null,
+                        ])->filter()->implode(' · ');
+                    @endphp
                     <li data-name="{{ $p->name }}">
                         <span class="pnum">{{ $p->number }}</span>
                         <span class="pname">{{ $p->name }}</span>
-                        <span class="tag">
-                            {{ collect([
-                                in_array($p->id, $spunIds) ? 'nakapag-ikot' : null,
-                                in_array($p->id, $pickedIds) ? 'nabunot na' : null,
-                                $p->previous_pick_id ? 'may 2nd chance' : null,
-                                $p->preset_pick_id ? 'nakatakda: '.($group['participants']->firstWhere('id', $p->preset_pick_id)?->name ?? '—') : null,
-                            ])->filter()->implode(' · ') }}
-                        </span>
+                        @if ($tags !== '')
+                            <span class="tag">{{ $tags }}</span>
+                        @endif
                         <span class="row-actions">
                             @if (in_array($p->id, $spunIds))
                                 <form method="POST" action="{{ route('organizer.participants.second-chance', $p) }}" class="second-chance-form" data-name="{{ $p->name }}">
@@ -156,18 +159,28 @@
                 @if ($draws->isEmpty())
                     <p class="muted">Wala pang nag-iikot.</p>
                 @else
-                    <table>
-                        <thead><tr><th>Nag-ikot</th><th>Grupo</th><th>Nabunot</th></tr></thead>
-                        <tbody>
-                            @foreach ($draws as $d)
-                                <tr data-name="{{ $d->spinner_name }} {{ $d->picked_name }}">
-                                    <td>{{ $d->spinner_name }}</td>
-                                    <td>{{ \App\Models\Participant::GROUPS[$d->group] ?? $d->group }}</td>
-                                    <td class="num">Blg. {{ $d->picked_number }} · {{ $d->picked_name }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                    <div class="results-search">
+                        <input type="search" id="resultsSearch" placeholder="Hanapin sa resulta (nag-ikot, nabunot, grupo, blg.)…" aria-label="Hanapin sa resulta" autocomplete="off">
+                        <p class="muted results-search-info" id="resultsSearchInfo" aria-live="polite" hidden></p>
+                    </div>
+                    <div class="results-table-wrap">
+                        <table>
+                            <thead><tr><th>Nag-ikot</th><th>Grupo</th><th>Nabunot</th></tr></thead>
+                            <tbody>
+                                @foreach ($draws as $d)
+                                    @php
+                                        $groupLabel = \App\Models\Participant::GROUPS[$d->group] ?? $d->group;
+                                    @endphp
+                                    <tr data-name="{{ $d->spinner_name }} {{ $d->picked_name }} {{ $groupLabel }} Blg. {{ $d->picked_number }}">
+                                        <td data-label="Nag-ikot">{{ $d->spinner_name }}</td>
+                                        <td data-label="Grupo">{{ $groupLabel }}</td>
+                                        <td class="num" data-label="Nabunot"><span class="res-num">Blg. {{ $d->picked_number }}</span> · {{ $d->picked_name }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="muted no-match" id="resultsNoMatch" hidden>Walang tugmang resulta.</p>
                 @endif
             </div>
         </details>
@@ -210,6 +223,29 @@
 
   // Hanapin: hide names (and results) that don't match what's typed
   const search = document.getElementById("orgSearch"), info = document.getElementById("orgSearchInfo");
+  const resultsSearch = document.getElementById("resultsSearch");
+  const resultsInfo = document.getElementById("resultsSearchInfo");
+  const resultsNoMatch = document.getElementById("resultsNoMatch");
+
+  function filterResults() {
+    const qOrg = norm(search.value);
+    const qRes = resultsSearch ? norm(resultsSearch.value) : "";
+    const rows = document.querySelectorAll(".results tbody tr[data-name]");
+    let shown = 0;
+    rows.forEach(tr => {
+      const hay = norm(tr.dataset.name);
+      const hit = (!qOrg || hay.includes(qOrg)) && (!qRes || hay.includes(qRes));
+      tr.hidden = !hit;
+      if (hit) shown++;
+    });
+    if (resultsInfo) {
+      const active = qOrg !== "" || qRes !== "";
+      resultsInfo.hidden = !active;
+      resultsInfo.textContent = shown + " sa " + rows.length + " na resulta ang tugma.";
+    }
+    if (resultsNoMatch) resultsNoMatch.hidden = shown > 0;
+  }
+
   search.addEventListener("input", () => {
     const q = norm(search.value);
     let shown = 0, total = 0;
@@ -222,10 +258,14 @@
       const none = section.querySelector(".no-match");
       if (none) none.hidden = groupShown > 0;
     });
-    document.querySelectorAll(".results tr[data-name]").forEach(tr => tr.hidden = q !== "" && !norm(tr.dataset.name).includes(q));
+    filterResults();
     info.hidden = !q;
     info.textContent = shown + " sa " + total + " na pangalan ang tugma.";
   });
+
+  if (resultsSearch) {
+    resultsSearch.addEventListener("input", filterResults);
+  }
 
   // 2nd chance erases a result, so ask first
   document.querySelectorAll(".second-chance-form").forEach(form => form.addEventListener("submit", e => {

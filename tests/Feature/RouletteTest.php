@@ -298,6 +298,22 @@ class RouletteTest extends TestCase
         $this->assertSame(['Carlo'], $groups['bata']['notPicked']->pluck('name')->all());
     }
 
+    public function test_organizer_results_section_includes_search_bar_when_draws_exist(): void
+    {
+        $this->seedNames();
+
+        $this->withSession(['roulette_organizer' => true])
+            ->get('/admin')->assertOk()
+            ->assertDontSee('id="resultsSearch"', false);
+
+        $this->postJson('/spin', ['name' => 'Bea', 'group' => 'bata'])->assertOk()->assertJson(['name' => 'Carlo']);
+
+        $this->withSession(['roulette_organizer' => true])
+            ->get('/admin')->assertOk()
+            ->assertSee('id="resultsSearch"', false)
+            ->assertSee('data-name="Bea Carlo Bata Blg. 1"', false);
+    }
+
     public function test_second_chance_can_repeat_the_name_when_it_is_the_only_one_left(): void
     {
         $this->seedNames();
