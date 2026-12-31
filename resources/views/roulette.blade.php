@@ -10,20 +10,34 @@
             Bumalik
         </button>
     </div>
-    <h1>Exchange Gift Bunutan</h1>
+
+    <header class="hero">
+        <span class="eyebrow">Bunutan</span>
+        <h1>Exchange Gift Bunutan</h1>
+    </header>
 
     {{-- Hakbang 1: Matanda o Bata --}}
-    <section class="stack" id="stGroup">
+    <section class="card stack step-card" id="stGroup">
         <h2>Ikaw ba ay Matanda o Bata?</h2>
         <div class="choices">
             @foreach ($groups as $group)
-                <button class="choice" type="button" data-group="{{ $group['key'] }}">{{ $group['label'] }}</button>
+                <button class="choice" type="button" data-group="{{ $group['key'] }}" data-label="{{ $group['label'] }}">
+                    <span class="choice-icon" aria-hidden="true">
+                        @if ($group['key'] === 'matanda')
+                            <svg viewBox="0 0 24 24" width="28" height="28"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                        @else
+                            <svg viewBox="0 0 24 24" width="28" height="28"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                        @endif
+                    </span>
+                    <span class="choice-label">{{ $group['label'] }}</span>
+                    <span class="choice-count">{{ $group['names']->count() }} pangalan</span>
+                </button>
             @endforeach
         </div>
     </section>
 
     {{-- Hakbang 2: pangalan, mula sa listahan ng napiling grupo --}}
-    <section class="stack" id="stName" hidden>
+    <section class="card stack step-card" id="stName" hidden>
         <h2 id="askName">Ano ang pangalan mo?</h2>
         <form class="stack" id="nameForm" autocomplete="off">
             <input id="nameInput" type="text" placeholder="I-type ang pangalan mo o palayaw(nickname)" aria-label="Pangalan mo" maxlength="60">
@@ -64,7 +78,7 @@
     </section>
 
     {{-- Hakbang 3: ikot --}}
-    <section class="stack" id="stSpin" hidden>
+    <section class="card stack step-card wheel-card" id="stSpin" hidden>
         <h2 id="hello"></h2>
         <p class="center muted">Pindutin ang Paikutin. Lalabas ang pangalan sa likod ng numerong makukuha mo.</p>
         <div class="wheel-box">

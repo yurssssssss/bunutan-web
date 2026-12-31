@@ -6,7 +6,7 @@
   const norm = s => s.trim().replace(/\s+/g, " ").toLowerCase();
   const groupBox = g => document.querySelector('.namelist-group[data-group="' + g + '"]');
   const groupPicks = g => [...groupBox(g).querySelectorAll(".name-pick")];
-  const groupLabel = g => document.querySelector('.choice[data-group="' + g + '"]').textContent;
+  const groupLabel = g => { const el = document.querySelector('.choice[data-group="' + g + '"]'); return el.dataset.label || el.textContent.trim(); };
 
   const PAGE_SIZE = 6;
 
