@@ -53,6 +53,7 @@ class OrganizerController extends Controller
         $draws = Draw::orderBy('created_at')->orderBy('id')->get();
         $all = $this->roulette->participants();
         $spunIds = $draws->pluck('spinner_participant_id')->filter()->all();
+        $pickedIds = $draws->pluck('picked_participant_id')->filter()->all();
 
         return view('organizer.index', [
             'groups' => collect(Participant::GROUPS)->map(fn ($label, $key) => [
@@ -61,10 +62,12 @@ class OrganizerController extends Controller
                 'participants' => $all->where('group', $key)->values(),
                 // people who haven't spun the wheel yet
                 'notSpun' => $all->where('group', $key)->whereNotIn('id', $spunIds)->values(),
+                // people who are still available / haven't been picked yet
+                'notPicked' => $all->where('group', $key)->whereNotIn('id', $pickedIds)->values(),
             ])->values(),
             'draws' => $draws,
             'spunIds' => $spunIds,
-            'pickedIds' => $draws->pluck('picked_participant_id')->filter()->all(),
+            'pickedIds' => $pickedIds,
         ]);
     }
 

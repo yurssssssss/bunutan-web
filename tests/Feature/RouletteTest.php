@@ -258,6 +258,46 @@ class RouletteTest extends TestCase
         $this->assertSame(['Carlo'], $groups['bata']['notSpun']->pluck('name')->all());
     }
 
+    public function test_organizer_sees_who_has_not_been_picked_yet_per_group(): void
+    {
+        $this->seedNames();
+        $bea = Participant::where('name', 'Bea')->first();
+        $this->postJson('/spin', ['name' => 'Bea', 'group' => 'bata'])->assertJson(['name' => 'Carlo']);
+        $mariaPick = $this->postJson('/spin', ['name' => 'Maria', 'group' => 'matanda'])->assertOk()->json('name');
+
+        $groups = $this->withSession(['roulette_organizer' => true])
+            ->get('/admin')->assertOk()
+            ->assertSee('Hindi pa nabubunot (3)')
+            ->viewData('groups')->keyBy('key');
+
+        $this->assertSame(
+            array_values(array_diff(['Juan Dela Cruz', 'Maria', 'Pedro'], [$mariaPick])),
+            $groups['matanda']['notPicked']->pluck('name')->all()
+        );
+        $this->assertSame(['Bea'], $groups['bata']['notPicked']->pluck('name')->all());
+
+        // Carlo spins and draws Bea, leaving Bata empty
+        $this->postJson('/spin', ['name' => 'Carlo', 'group' => 'bata'])->assertJson(['name' => 'Bea']);
+        $groups = $this->withSession(['roulette_organizer' => true])
+            ->get('/admin')->assertOk()
+            ->assertSee('Hindi pa nabubunot (2)')
+            ->assertSee('Nabunot na ang lahat.')
+            ->viewData('groups')->keyBy('key');
+
+        $this->assertSame([], $groups['bata']['notPicked']->pluck('name')->all());
+
+        // Granting Bea a 2nd chance releases Carlo back into the pool
+        $this->withSession(['roulette_organizer' => true])
+            ->post('/admin/participants/'.$bea->id.'/second-chance')
+            ->assertSessionHas('status');
+
+        $groups = $this->withSession(['roulette_organizer' => true])
+            ->get('/admin')->assertOk()
+            ->viewData('groups')->keyBy('key');
+
+        $this->assertSame(['Carlo'], $groups['bata']['notPicked']->pluck('name')->all());
+    }
+
     public function test_second_chance_can_repeat_the_name_when_it_is_the_only_one_left(): void
     {
         $this->seedNames();
